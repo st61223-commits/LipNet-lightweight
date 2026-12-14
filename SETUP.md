@@ -45,4 +45,4 @@ pip install numpy==1.26.4 mediapipe==0.10.21 onnxruntime==1.19.2 PyQt5==5.15.11 
 
 ## 資料
 
-GRID 資料庫：<https://spandh.dcs.shef.ac.uk/gridcorpus/>（影片與對齊檔需自行下載，未放在本專案中）。
+GRID 資料庫：<https://spandh.dcs.shef.ac.uk/gridcorpus/>
