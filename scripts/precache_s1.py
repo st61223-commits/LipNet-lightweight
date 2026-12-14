@@ -34,7 +34,6 @@ def process_video(video_path: str) -> np.ndarray:
                 found = True
                 break
         if not found:
-            # 偵測不到嘴唇時補零幀
             frames.append(np.zeros((INPUT_SHAPE[1], INPUT_SHAPE[2]), dtype=np.float32))
 
     cap.release()
@@ -43,10 +42,9 @@ def process_video(video_path: str) -> np.ndarray:
     while len(frames) < INPUT_SHAPE[0]:
         frames.append(frames[-1] if frames else np.zeros((INPUT_SHAPE[1], INPUT_SHAPE[2]), dtype=np.float32))
 
-    arr = np.array(frames)           # (75, 46, 140)
-    arr = np.expand_dims(arr, -1)    # (75, 46, 140, 1)
+    arr = np.array(frames)
+    arr = np.expand_dims(arr, -1)
     return arr
-
 
 videos = glob.glob(r'C:\Users\Tno\OneDrive\Lipnet_nchu\LipNet\data\s1\*.mpg')
 cache_dir = os.path.join('data', 's1_cached')

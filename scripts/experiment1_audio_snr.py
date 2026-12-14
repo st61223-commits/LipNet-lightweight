@@ -1,11 +1,3 @@
-"""
-實驗一：聲學通道 SNR vs 辨識準確率
-- 對 GRID corpus .mpg 抽取音訊，加入 AWGN 雜訊（不同 SNR）
-- 使用 Whisper 做音訊 ASR，計算 WER
-- 與 LipNet 視覺辨識（不受音訊雜訊影響）比較
-- 核心論點：聲學通道退化時，視覺通道維持穩定
-"""
-
 import os
 import pathlib
 import warnings
@@ -23,7 +15,6 @@ if physical_devices:
 
 from tensorflow.keras.models import load_model
 
-# Whisper（需要：pip install openai-whisper）
 try:
     import whisper
     WHISPER_AVAILABLE = True
@@ -32,7 +23,6 @@ except ImportError:
     print('[警告] whisper 未安裝，音訊 ASR 部分將跳過。')
     print('       請執行：pip install openai-whisper')
 
-# ffmpeg 用於從 .mpg 抽取音訊
 import soundfile as sf
 
 BASE_DIR   = r'C:\Users\Tno\OneDrive\Lipnet_nchu\LipNet'
@@ -47,7 +37,6 @@ num_to_char = tf.keras.layers.StringLookup(
     vocabulary=char_to_num.get_vocabulary(), oov_token="", invert=True
 )
 
-
 def CTCLoss(y_true, y_pred):
     batch_len    = tf.cast(tf.shape(y_true)[0], dtype="int64")
     input_length = tf.cast(tf.shape(y_pred)[1], dtype="int64")
@@ -55,7 +44,6 @@ def CTCLoss(y_true, y_pred):
     input_length = input_length * tf.ones(shape=(batch_len, 1), dtype="int64")
     label_length = label_length * tf.ones(shape=(batch_len, 1), dtype="int64")
     return tf.keras.backend.ctc_batch_cost(y_true, y_pred, input_length, label_length)
-
 
 def load_alignments_str(path: str) -> str:
     with open(path, 'r') as f:
@@ -67,9 +55,7 @@ def load_alignments_str(path: str) -> str:
             tokens.extend([' ', parts[2]])
     return ''.join(tokens[1:]).strip()
 
-
 def extract_audio(mpg_path: str, wav_path: str, sample_rate: int = 16000):
-    """使用 ffmpeg 從 .mpg 抽取 16kHz mono wav"""
     cmd = [
         'ffmpeg', '-y', '-i', mpg_path,
         '-ar', str(sample_rate), '-ac', '1',
@@ -77,9 +63,7 @@ def extract_audio(mpg_path: str, wav_path: str, sample_rate: int = 16000):
     ]
     subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
-
 def add_awgn(audio: np.ndarray, snr_db: float) -> np.ndarray:
-    """對音訊加入 AWGN，使訊噪比為 snr_db"""
     signal_power = np.mean(audio ** 2)
     if signal_power == 0:
         return audio
@@ -87,14 +71,11 @@ def add_awgn(audio: np.ndarray, snr_db: float) -> np.ndarray:
     noise        = np.random.normal(0, np.sqrt(noise_power), audio.shape).astype(np.float32)
     return audio + noise
 
-
 def word_error_rate(ref: str, hyp: str) -> float:
-    """計算 WER（Word Error Rate）"""
     ref_words = ref.lower().split()
     hyp_words = hyp.lower().split()
     if len(ref_words) == 0:
         return 0.0 if len(hyp_words) == 0 else 1.0
-    # 動態規劃計算編輯距離
     d = np.zeros((len(ref_words) + 1, len(hyp_words) + 1), dtype=int)
     for i in range(len(ref_words) + 1):
         d[i][0] = i
@@ -108,15 +89,12 @@ def word_error_rate(ref: str, hyp: str) -> float:
                 d[i][j] = 1 + min(d[i-1][j], d[i][j-1], d[i-1][j-1])
     return d[len(ref_words)][len(hyp_words)] / len(ref_words)
 
-
 def normalize_frames(frames: np.ndarray) -> np.ndarray:
     mean = np.mean(frames)
     std  = np.std(frames) + 1e-6
     return ((frames - mean) / std).astype(np.float32)
 
-
 def predict_lipnet(model, speaker: str, fname: str) -> str:
-    """用 LipNet 對單個影片做預測（從 cache 讀取）"""
     for suffix in ['_cached', '_dlib_cached']:
         cache_path = os.path.join('data', f'{speaker}{suffix}', fname.replace('.mpg', '.npy'))
         if os.path.exists(cache_path):
@@ -134,19 +112,15 @@ def predict_lipnet(model, speaker: str, fname: str) -> str:
             return result.strip()
     return ''
 
+SNR_LEVELS   = [20, 15, 10, 5, 0, -5]
+MAX_SAMPLES  = 100
+WHISPER_MODEL_SIZE = 'base'
 
-# ===== 設定 =====
-SNR_LEVELS   = [20, 15, 10, 5, 0, -5]   # dB
-MAX_SAMPLES  = 100                        # 每位說話者最多測幾筆
-WHISPER_MODEL_SIZE = 'base'              # tiny / base / small / medium
-
-# 測試說話者（只用有 alignment 的 GRID 說話者）
 TEST_SPEAKERS = [
     ('s1',  's1',  'GRID s1'),
     ('s5',  's5',  'GRID s5'),
     ('s6',  's6',  'GRID s6'),
 ]
-
 
 if __name__ == '__main__':
     print('載入 LipNet v8 模型...')
@@ -177,7 +151,6 @@ if __name__ == '__main__':
         files = sorted([f for f in os.listdir(data_dir) if f.endswith('.mpg')])[:MAX_SAMPLES]
         print(f'\n測試 {display_name}（{len(files)} 筆）...')
 
-        # 初始化計數器
         lipnet_correct = 0
         lipnet_total   = 0
         asr_wer = {snr: [] for snr in SNR_LEVELS}
@@ -191,14 +164,12 @@ if __name__ == '__main__':
 
                 ground_truth = load_alignments_str(align_path)
 
-                # LipNet 預測（乾淨影像，不受音訊雜訊影響）
                 pred_lip = predict_lipnet(lipnet, speaker_dir, fname)
                 if pred_lip:
                     lipnet_total += 1
                     if pred_lip == ground_truth:
                         lipnet_correct += 1
 
-                # Whisper 音訊 ASR（不同 SNR）
                 if whisper_model:
                     wav_clean = os.path.join(tmp_dir, 'clean.wav')
                     extract_audio(mpg_path, wav_clean)
@@ -222,7 +193,6 @@ if __name__ == '__main__':
                         wer = word_error_rate(ground_truth, hyp)
                         asr_wer[snr].append(wer)
 
-        # 輸出結果
         lipnet_acc = lipnet_correct / lipnet_total * 100 if lipnet_total > 0 else 0
         block = []
         block.append(f'\n說話者：{display_name}（{lipnet_total} 筆）')

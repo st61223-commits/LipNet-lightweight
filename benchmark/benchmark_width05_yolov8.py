@@ -1,23 +1,3 @@
-"""
-Benchmark：grid_multi F_Width0.5「YOLOv8裁切版」（width05_yolov8）
-
-背景：2026-09-02發現即時通話系統用YOLOv8裁切嘴唇，但全部訓練資料是用YOLOv5
-裁切產生的，兩者不一致導致實機辨識大幅失準（Training-Inference Mismatch，
-詳見 project_lipnet.md）。已用YOLOv8重新產生全部16位說話者的訓練快取
-（regenerate_cache_yolov8.py，_cached_yolov8後綴）並重新訓練
-（train_grid_multi_width05_yolov8.py，暖啟動自width05_datafix）。
-
-這支腳本讀取 _cached_yolov8 快取（不是_cached，因為要跟這個新模型的訓練
-分布一致），驗證重新訓練後正確率是否維持/進步，跟現役width05_datafix
-（89.4%，但那是用YOLOv5快取測的）比較。
-
-⚠️ 這個benchmark測的是「YOLOv8快取上的正確率」，不是「即時管線的真實表現」。
-真正驗證有沒有解決Training-Inference Mismatch問題，還要另外跑
-test_sliding_window_pipeline.py（模擬真實即時管線）確認。
-
-s9不在這支benchmark裡（regenerate_cache_yolov8.py沒有幫s9產生YOLOv8快取，
-因為s9是held-out測試對象、不參與訓練資料重製）。
-"""
 import os, sys, pathlib, warnings, io
 pathlib.PosixPath = pathlib.WindowsPath
 warnings.simplefilter("ignore")
@@ -48,7 +28,6 @@ def CTCLoss(y_true, y_pred):
 def _load_frames(path):
     project_name = os.path.basename(os.path.dirname(path))
     file_name = os.path.splitext(os.path.basename(path))[0]
-    # 只認 _cached_yolov8，不fallback到舊的_cached(YOLOv5)，避免混用兩種分布造成誤判
     cache_path = os.path.join('data', f'{project_name}_cached_yolov8', f'{file_name}.npy')
     if os.path.exists(cache_path):
         frames = np.load(cache_path)
@@ -108,7 +87,6 @@ def test_model(mdl, ds):
             pass
     return ok, n
 
-# 跟regenerate_cache_yolov8.py的SPEAKER_DIRS同一套(s9不在其中，故不測)
 SPEAKERS = [
     ('s99_1  ', 1000, [r'C:\Users\Tno\OneDrive\Lipnet_nchu\LipNet\data\s99_1\*.mpg']),
     ('s99_6  ',  200, [r'C:\Users\Tno\OneDrive\Lipnet_nchu\LipNet\data\s99_6\*.mpg',
@@ -128,8 +106,6 @@ SPEAKERS = [
     ('GRID s13',1001, [r'C:\Users\Tno\OneDrive\Lipnet_nchu\LipNet\data\s13\*.mpg']),
 ]
 
-# width05_datafix 參考數字（現役模型，YOLOv5快取上測的89.4%，2026-09-02）
-# 注意：s3/s4/s8這三位當初datafix benchmark沒有單獨測過，留空
 DATAFIX_REF = {
     's99_1  ': 99.5, 's99_6  ': 100.0, 's99_7  ': 99.8,
     's99_8  ': 100.0, 's34_3  ': 81.9,

@@ -1,6 +1,3 @@
-"""對width05_yolov8.onnx做INT8動態量化，跳過Conv(避開ConvInteger問題)，只量化MatMul/LSTM，
-比照yolov10的noconv做法，這樣才能跟yolov10的ONNX INT8公平比較。
-"""
 import os, time
 BASE_DIR = r'C:\Users\Tno\OneDrive\Lipnet_nchu\LipNet'
 os.chdir(BASE_DIR)

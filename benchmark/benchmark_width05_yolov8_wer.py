@@ -1,8 +1,3 @@
-"""
-Benchmark（WER版）：width05_yolov8（真正現役模型，2026-09-03已正式取代datafix），
-補算 WER，讓報告裡「現役模型」的數字統一用校正後量尺。
-讀取 _cached_yolov8 快取（跟這個模型的訓練分布一致，非 _cached）。
-"""
 import os, sys, pathlib, warnings, io
 pathlib.PosixPath = pathlib.WindowsPath
 warnings.simplefilter("ignore")
@@ -30,7 +25,7 @@ def CTCLoss(y_true, y_pred):
     ll = tf.cast(tf.shape(y_true)[1], dtype="int64") * tf.ones((bl,1), dtype="int64")
     return tf.keras.backend.ctc_batch_cost(y_true, y_pred, il, ll)
 
-CACHE_SUFFIX = '_cached_yolov8'  # 跟這個模型的訓練資料一致
+CACHE_SUFFIX = '_cached_yolov8'
 
 def _load_frames(path):
     project_name = os.path.basename(os.path.dirname(path))

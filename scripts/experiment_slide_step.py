@@ -1,18 +1,5 @@
-"""
-測試不同 SLIDE_STEP（滑動視窗每隔幾幀重新推論一次）對兩件事的影響：
-1. CPU總運算負擔——SLIDE_STEP越大，重新推論次數越少，總耗時越低
-2. 字幕反應速度——SLIDE_STEP越大，多久才能"收斂"到最終正確答案的間隔會拉長
-
-背景：現行LipNetConnect1.py用SLIDE_STEP=5，每次都把完整75幀重新丟進模型算一次，
-即使新增的只有5幀。這支腳本比照test_sliding_window_pipeline.py已修正的管線邏輯
-(無人臉偵測預篩選、box_history不平滑、官方評分規則)，掃過幾組候選SLIDE_STEP值，
-量化「調大SLIDE_STEP換取更少運算量」的實際代價，幫忙找一個平衡點。
-
-用法：
-  CUDA_VISIBLE_DEVICES=-1 /mnt/c/Users/Tno/miniconda3/envs/py39/python.exe scripts/experiment_slide_step.py
-"""
 import os
-os.environ['CUDA_VISIBLE_DEVICES'] = '-1'  # 強制CPU，模擬低階硬體情境(跟目標硬體方向一致)
+os.environ['CUDA_VISIBLE_DEVICES'] = '-1'
 import sys
 import time
 import warnings
@@ -43,13 +30,11 @@ vocab = [x for x in "abcdefghijklmnopqrstuvwxyz'?!123456789 "]
 char_to_num = tf.keras.layers.StringLookup(vocabulary=vocab, oov_token="")
 num_to_char = tf.keras.layers.StringLookup(vocabulary=char_to_num.get_vocabulary(), oov_token="", invert=True)
 
-
 def CTCLoss(y_true, y_pred):
     bl = tf.cast(tf.shape(y_true)[0], dtype="int64")
     il = tf.cast(tf.shape(y_pred)[1], dtype="int64") * tf.ones((bl, 1), dtype="int64")
     ll = tf.cast(tf.shape(y_true)[1], dtype="int64") * tf.ones((bl, 1), dtype="int64")
     return tf.keras.backend.ctc_batch_cost(y_true, y_pred, il, ll)
-
 
 print('載入模型與偵測器（整個實驗只載入一次，跨SLIDE_STEP/影片重複使用）...')
 H5_MODEL_PATH = os.path.join(BASE_DIR, 'models', 'trained_model_grid_multi_width05_yolov8.h5')
@@ -59,16 +44,13 @@ print('載入完成！\n')
 
 input_shape = (75, 46, 140, 1)
 
-
 def preprocess_lip_shape(lip_region):
     return tf.image.resize(lip_region, (input_shape[1], input_shape[2]))
-
 
 def preprocess_lip_std(lip_regionf):
     mean = tf.math.reduce_mean(lip_regionf)
     std = tf.math.reduce_std(tf.cast(lip_regionf, tf.float32))
     return tf.cast((lip_regionf - mean), tf.float32) / std
-
 
 def run_inference(frames_list):
     lip_region_processed = preprocess_lip_std(frames_list)
@@ -78,7 +60,6 @@ def run_inference(frames_list):
     predicted_texts = [tf.strings.reduce_join([num_to_char(word) for word in sentence]).numpy().decode('utf-8') for sentence in decoded]
     raw_result = " ".join(w for w in " ".join(predicted_texts).split() if len(w) > 1) if predicted_texts else "No prediction"
     return correct_sentence(raw_result)
-
 
 def load_ground_truth(video_path):
     file_name = os.path.splitext(os.path.basename(video_path))[0]
@@ -92,8 +73,6 @@ def load_ground_truth(video_path):
                 words.append(parts[2])
     return ' '.join(words)
 
-
-# 先把每支影片的原始幀+ground truth快取起來，避免每個SLIDE_STEP都重新解碼影片浪費時間
 print('預先讀取8支影片的所有幀（跨SLIDE_STEP重複使用，避免重複解碼影片）...')
 video_frames_cache = {}
 video_gt_cache = {}
@@ -111,7 +90,6 @@ for name in VIDEOS:
     video_gt_cache[name] = load_ground_truth(vp)
 print('讀取完成！\n')
 
-
 def run_one(name, slide_step):
     frames = video_frames_cache[name]
     gt = video_gt_cache[name]
@@ -121,8 +99,8 @@ def run_one(name, slide_step):
     n_infer = 0
     infer_time = 0.0
     final_pred = None
-    first_stable_frame = None  # 第一個「之後都不再變」且等於最終預測的frame
-    pred_log = []  # [(frame_counter, text)]
+    first_stable_frame = None
+    pred_log = []
 
     for frame_counter, frame in enumerate(frames, start=1):
         frame_bgr2 = cv2.cvtColor(frame, cv2.COLOR_RGB2BGR)
@@ -164,7 +142,6 @@ def run_one(name, slide_step):
             final_pred = text
             pred_log.append((frame_counter, text))
 
-    # 從後往前找「第一個之後都不再變」的frame（=收斂點），只在最終預測正確時才有意義
     if pred_log:
         last_text = pred_log[-1][1]
         first_stable_frame = pred_log[-1][0]
@@ -181,7 +158,6 @@ def run_one(name, slide_step):
         'match': match,
         'first_stable_frame': first_stable_frame if match else None,
     }
-
 
 print('=' * 78)
 print(f'{"SLIDE_STEP":>10s} | {"總推論次數":>10s} | {"總推論耗時":>12s} | {"正確率":>8s} | {"平均收斂幀數":>12s}')

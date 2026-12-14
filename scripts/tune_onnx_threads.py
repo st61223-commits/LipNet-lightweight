@@ -1,16 +1,3 @@
-"""
-測試onnxruntime的SessionOptions線程設定對CPU推論速度的影響。
-
-背景：查資料發現LipNetConnect1.py建立ONNX session時完全用預設設定
-(ort.InferenceSession(path, providers=['CPUExecutionProvider']))，
-沒有調整intra_op_num_threads(單一運算內部平行運算的執行緒數)。預設是
-用滿所有實體核心，但文獻提到：(1)太多執行緒有時反而因為排程/競爭開銷
-拖慢小模型的延遲 (2)如果同時還有YOLO偵測在跑，兩邊搶執行緒可能互相拖累。
-這是純粹的「執行期設定」調整，不改模型、不改架構、零風險、可隨時調回預設。
-
-用法：
-  /mnt/c/Users/Tno/miniconda3/envs/tf215/python.exe scripts/tune_onnx_threads.py
-"""
 import os
 import time
 import multiprocessing

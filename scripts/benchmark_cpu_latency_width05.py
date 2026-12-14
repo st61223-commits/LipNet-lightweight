@@ -1,5 +1,5 @@
 import os
-os.environ['CUDA_VISIBLE_DEVICES'] = '-1'  # 強制不使用 GPU，模擬純 CPU（無獨立顯卡）環境
+os.environ['CUDA_VISIBLE_DEVICES'] = '-1'
 os.chdir(r'C:\Users\Tno\OneDrive\Lipnet_nchu\LipNet')
 
 import time
@@ -29,7 +29,7 @@ for label, path in MODELS:
     size_mb = os.path.getsize(path) / (1024 * 1024)
     model = load_model(path, custom_objects={'CTCLoss': CTCLoss}, compile=False)
 
-    for _ in range(3):  # 暖機，排除第一次呼叫的 tracing/初始化開銷
+    for _ in range(3):
         _ = model.predict(dummy, verbose=0)
 
     times = []

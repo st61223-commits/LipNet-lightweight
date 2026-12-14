@@ -1,15 +1,5 @@
-"""
-溫度實驗：v11（.h5）與現役 α=0.5（ONNX）在「即時系統節奏」下的 CPU 溫度、時脈、功耗與延遲。
-- 兩個模型都固定每 0.6 秒推論一次（對應 SLIDE_STEP=15、25 fps）；推論比 0.6 秒久時就接著跑下一次（v11 會一直滿載）
-- 順序交替 v11 → α0.5 → v11 → α0.5（--reps 決定輪數），每輪 --minutes 分鐘
-- 每輪開始前先等 CPU 冷卻到「起始待機溫度 + 2°C」以內（最多等 --max-cool 分鐘），讓每輪起點相同
-- 感測器由 LibreHardwareMonitor 的 Remote Web Server（http://localhost:8085/data.json）每秒讀一次
-用法：python thermal_experiment.py --check（只測試能否讀到感測器）
-      python thermal_experiment.py [--minutes 15] [--reps 2]
-輸出：LipNet/logs/thermal_sensors.csv、thermal_inference.csv、thermal_log.txt
-"""
 import os, sys, io, csv, json, time, argparse, threading, urllib.request
-os.environ['CUDA_VISIBLE_DEVICES'] = '-1'  # 只用 CPU
+os.environ['CUDA_VISIBLE_DEVICES'] = '-1'
 os.environ['TF_CPP_MIN_LOG_LEVEL'] = '2'
 sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8', line_buffering=True)
 
@@ -22,22 +12,18 @@ MODELS = {
     'a050_onnx': os.path.join(BASE, 'models', 'width05_yolov8.onnx'),
 }
 
-
 def walk(node, path=()):
-    """攤平 LibreHardwareMonitor 的樹狀 JSON，回傳 (路徑, 名稱, 數值字串)。"""
     here = path + (node.get('Text', ''),)
     if node.get('Value') not in (None, ''):
         yield here, node.get('Text', ''), node['Value']
     for c in node.get('Children', []):
         yield from walk(c, here)
 
-
 def num(v):
     try:
         return float(str(v).split()[0].replace(',', '.'))
     except ValueError:
         return float('nan')
-
 
 def read_sensors():
     with urllib.request.urlopen(URL, timeout=1) as r:
@@ -59,7 +45,6 @@ def read_sensors():
             load = num(val)
     clock = sum(clocks) / len(clocks) if clocks else float('nan')
     return temp, clock, power, load
-
 
 class Sampler(threading.Thread):
     def __init__(self, writer, fp):
@@ -84,7 +69,6 @@ class Sampler(threading.Thread):
             self.fp.flush()
             time.sleep(max(0.0, 1.0 - (time.time() - t)))
 
-
 def load_runner(name):
     import numpy as np
     x = np.random.rand(1, 75, 46, 140, 1).astype(np.float32)
@@ -97,7 +81,6 @@ def load_runner(name):
     m = tf.keras.models.load_model(MODELS[name], compile=False)
     return lambda: m(x, training=False).numpy()
 
-
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--check', action='store_true')
@@ -106,8 +89,6 @@ def main():
     ap.add_argument('--max-cool', type=float, default=10)
     args = ap.parse_args()
 
-    # 2026-10-30：第一次正式跑時 LibreHardwareMonitor 在開始約 1 分鐘後關掉，之後全部讀不到；
-    # 改成先等感測器可讀才開始（最多等 3 小時），量測中斷線超過 30 秒就中止，避免白跑
     t_wait = time.time()
     while True:
         try:
@@ -186,7 +167,6 @@ def main():
     for fp in (sfp, ifp, log):
         fp.close()
     print('ALL DONE')
-
 
 if __name__ == '__main__':
     main()

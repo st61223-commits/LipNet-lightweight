@@ -1,4 +1,3 @@
-"""Benchmark（WER版）：width05_yolov8 現役模型的 ONNX 版本，測試非GRID說話者(s99系列+s34_3)全量。"""
 import os, sys, pathlib, warnings, io
 pathlib.PosixPath = pathlib.WindowsPath
 warnings.simplefilter("ignore")

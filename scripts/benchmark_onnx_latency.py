@@ -1,24 +1,14 @@
-"""
-測試 F_Width0.5 轉成 ONNX 後，用 onnxruntime 在純 CPU 環境推論的耗時，
-跟原本 .h5（300.3ms）、TFLite（2345~2350ms）比較。
-
-方法論盡量比照 benchmark_cpu_latency_width05.py / benchmark_tflite_latency.py：
-固定 dummy 輸入 (1,75,46,140,1)、3 次暖機、正式測 20 次、含 CTC decode。
-
-在 tf215 這個獨立環境跑（裝了 onnx/tf2onnx/onnxruntime，不會動到 py39）。
-"""
 import os
 os.chdir(r'C:\Users\Tno\OneDrive\Lipnet_nchu\LipNet')
 
 import time
 import numpy as np
 import onnxruntime as ort
-import tensorflow as tf  # 只用來做跟其他benchmark一致的 ctc_decode，不用來跑模型本身
+import tensorflow as tf
 
 ONNX_PATH = 'models/width05.onnx'
 size_mb = os.path.getsize(ONNX_PATH) / (1024 * 1024)
 
-# 明確指定只用 CPUExecutionProvider，確保是純 CPU 推論
 sess = ort.InferenceSession(ONNX_PATH, providers=['CPUExecutionProvider'])
 input_name = sess.get_inputs()[0].name
 output_name = sess.get_outputs()[0].name
@@ -29,7 +19,7 @@ rng = np.random.default_rng(0)
 dummy = rng.standard_normal((1, 75, 46, 140, 1)).astype('float32')
 N = 20
 
-for _ in range(3):  # 暖機
+for _ in range(3):
     _ = sess.run([output_name], {input_name: dummy})
 
 times = []

@@ -1,10 +1,3 @@
-"""
-實驗二：影像雜訊對 LipNet 準確率的影響 + DSP 低通濾波補救
-- 對已 cache 的 .npy 幀加入 Gaussian noise（模擬無線視訊傳輸雜訊）
-- 比較：無雜訊 / 有雜訊 / 有雜訊+LPF 三種條件下的辨識準確率
-- 對應 DSP 概念：AWGN → LPF → 訊號還原
-"""
-
 import os
 import sys
 import pathlib
@@ -38,7 +31,6 @@ num_to_char = tf.keras.layers.StringLookup(
     vocabulary=char_to_num.get_vocabulary(), oov_token="", invert=True
 )
 
-
 def CTCLoss(y_true, y_pred):
     batch_len    = tf.cast(tf.shape(y_true)[0], dtype="int64")
     input_length = tf.cast(tf.shape(y_pred)[1], dtype="int64")
@@ -47,9 +39,7 @@ def CTCLoss(y_true, y_pred):
     label_length = label_length * tf.ones(shape=(batch_len, 1), dtype="int64")
     return tf.keras.backend.ctc_batch_cost(y_true, y_pred, input_length, label_length)
 
-
 def load_alignments(path: str) -> str:
-    """與 benchmark 相同邏輯：過濾 sil/sp 及單字符，OOV 字符消失"""
     vocab_set = set("abcdefghijklmnopqrstuvwxyz'?!123456789 ")
     with open(path, 'r') as f:
         lines = f.readlines()
@@ -65,15 +55,11 @@ def load_alignments(path: str) -> str:
     filtered = ''.join(c for c in raw if c in vocab_set)
     return ' '.join(filtered.split())
 
-
 def add_gaussian_noise(frames: np.ndarray, sigma: float) -> np.ndarray:
-    """在 normalized frame 上加 Gaussian noise（sigma 為 normalized 空間的標準差）"""
     noise = np.random.normal(0, sigma, frames.shape).astype(np.float32)
     return frames + noise
 
-
 def apply_lpf(frames: np.ndarray, kernel_size: int = 3) -> np.ndarray:
-    """對每一幀做 Gaussian LPF（spatial low-pass filter）"""
     result = np.zeros_like(frames)
     for t in range(frames.shape[0]):
         frame = frames[t, :, :, 0]
@@ -81,24 +67,19 @@ def apply_lpf(frames: np.ndarray, kernel_size: int = 3) -> np.ndarray:
         result[t, :, :, 0] = smoothed
     return result
 
-
 def compute_snr_db(clean: np.ndarray, noisy: np.ndarray) -> float:
-    """計算 signal-to-noise ratio (dB)"""
     signal_power = np.mean(clean ** 2)
     noise_power  = np.mean((noisy - clean) ** 2)
     if noise_power == 0:
         return float('inf')
     return 10 * np.log10(signal_power / noise_power)
 
-
 def normalize(frames: np.ndarray) -> np.ndarray:
     mean = np.mean(frames)
     std  = np.std(frames) + 1e-6
     return ((frames - mean) / std).astype(np.float32)
 
-
 def predict_one(model, frames: np.ndarray) -> str:
-    """逐一預測（beam search + correct_sentence），與 benchmark 完全一致"""
     inp  = tf.expand_dims(frames, axis=0)
     yhat = model.predict(inp, verbose=0)
     decoded = tf.keras.backend.ctc_decode(
@@ -109,13 +90,8 @@ def predict_one(model, frames: np.ndarray) -> str:
     raw_words = ' '.join(w for w in raw.split() if len(w) > 1)
     return ' '.join(correct_sentence(raw_words).split())
 
-
 def test_speaker(model, speaker: str, align_folder: str, max_samples: int,
                  noise_sigmas: list, lpf_kernel: int = 3):
-    """
-    對某位說話者測試不同雜訊等級的辨識準確率（逐一預測，避免 GPU OOM）。
-    回傳 dict: {sigma: {'correct_clean', 'correct_noisy', 'correct_lpf', 'total', 'snr_db_list'}}
-    """
     cache_dir = os.path.join('data', f'{speaker}_cached')
     align_dir = os.path.join('data', 'alignments', align_folder)
     if not os.path.exists(cache_dir) or not os.path.exists(align_dir):
@@ -143,7 +119,6 @@ def test_speaker(model, speaker: str, align_folder: str, max_samples: int,
         frames = frames[:75]
         gt = load_alignments(align_path)
 
-        # 先預測一次 clean（所有 sigma 共用）
         pred_clean = predict_one(model, frames)
 
         for sigma in noise_sigmas:
@@ -165,7 +140,6 @@ def test_speaker(model, speaker: str, align_folder: str, max_samples: int,
 
     return results
 
-
 def format_results(speaker: str, results: dict) -> str:
     lines = []
     lines.append(f'\n說話者：{speaker}')
@@ -186,14 +160,11 @@ def format_results(speaker: str, results: dict) -> str:
         )
     return '\n'.join(lines)
 
-
-# ===== 設定 =====
-NOISE_SIGMAS = [0.0, 0.2, 0.5, 1.0, 2.0]  # normalized 空間的 σ（對應 SNR ∞, ~14, ~6, ~0, ~-6 dB）
-LPF_KERNEL   = 3                             # Gaussian blur kernel size
-MAX_SAMPLES  = 100                           # 每位說話者最多測幾筆
+NOISE_SIGMAS = [0.0, 0.2, 0.5, 1.0, 2.0]
+LPF_KERNEL   = 3
+MAX_SAMPLES  = 100
 
 TEST_SPEAKERS = [
-    # (speaker_folder, alignment_folder, 顯示名稱)
     ('s99_1',  's99_1',  's99_1'),
     ('s34_3',  's34_3',  's34_3'),
     ('s1',     's1',     'GRID s1'),

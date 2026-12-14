@@ -1,9 +1,3 @@
-"""
-前處理腳本：為 s3, s4, s8 建立 .npy 快取
-執行方式（WSL）：
-  /mnt/c/Users/Tno/miniconda3/envs/py39/python.exe scripts/precache_s3_s4_s8.py
-"""
-
 import os
 import sys
 import glob
@@ -20,15 +14,13 @@ DATA_ROOT   = r'C:\Users\Tno\OneDrive\Lipnet_nchu\LipNet\data'
 
 NEW_SPEAKERS = ['s3', 's4', 's8']
 
-INPUT_SHAPE = (75, 46, 140)  # (frames, height, width)
-
+INPUT_SHAPE = (75, 46, 140)
 
 def load_yolov5():
     print('載入 YOLOv5 模型...')
     model = torch.hub.load(YOLO_REPO, 'custom', path=YOLO_WEIGHT, source='local')
     print('YOLOv5 載入完成')
     return model
-
 
 def process_video(video_path: str, yolov5s, input_shape=INPUT_SHAPE):
     project_name = os.path.basename(os.path.dirname(video_path))
@@ -64,13 +56,12 @@ def process_video(video_path: str, yolov5s, input_shape=INPUT_SHAPE):
     while len(frames) < T:
         frames.append(frames[-1])
 
-    frames = np.array(frames)           # (75, 46, 140)
-    frames = np.expand_dims(frames, -1) # (75, 46, 140, 1)
+    frames = np.array(frames)
+    frames = np.expand_dims(frames, -1)
 
     os.makedirs(cache_dir, exist_ok=True)
     np.save(cache_path, frames)
     return 'done'
-
 
 def main():
     yolov5s = load_yolov5()
@@ -104,7 +95,6 @@ def main():
             print(f'進度：{idx + 1}/{total}  （新增={done_count}, 跳過={skip_count}, 錯誤={error_count}）')
 
     print(f'\n[完成] 新增={done_count}, 跳過={skip_count}, 錯誤={error_count}')
-
 
 if __name__ == '__main__':
     main()

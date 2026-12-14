@@ -1,7 +1,3 @@
-"""
-在 py39（正式環境）跑同一組 dummy 輸入，跟 tf215 那邊存的
-width05_datafix ONNX 輸出比較 argmax / CTC解碼文字是否一致。
-"""
 import os
 os.chdir(r'C:\Users\Tno\OneDrive\Lipnet_nchu\LipNet')
 

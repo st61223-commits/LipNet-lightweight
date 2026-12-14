@@ -1,4 +1,3 @@
-"""測 width05_yolov8 四種格式的CPU推論速度，用假資料，比照之前v11/width05比較的方法論。"""
 import os, time
 os.environ['CUDA_VISIBLE_DEVICES'] = '-1'
 os.chdir(r'C:\Users\Tno\OneDrive\Lipnet_nchu\LipNet')

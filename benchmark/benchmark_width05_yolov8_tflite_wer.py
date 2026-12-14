@@ -1,4 +1,3 @@
-"""Benchmark（WER版）：width05_yolov10 現役模型的 TFLite INT8 版本。讀取 _cached_yolov10 快取，每人抽樣50筆。"""
 import os, sys, pathlib, warnings, io
 pathlib.PosixPath = pathlib.WindowsPath
 warnings.simplefilter("ignore")

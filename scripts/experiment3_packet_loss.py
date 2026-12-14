@@ -1,9 +1,3 @@
-"""
-實驗三：UDP 封包遺失（幀遺失）對 LipNet 的影響
-- 隨機丟棄一定比例的幀，模擬無線網路封包遺失
-- 比較：零填充 vs 前幀複製（frame repetition）兩種補救策略
-"""
-
 import os
 import sys
 import pathlib
@@ -35,7 +29,6 @@ num_to_char = tf.keras.layers.StringLookup(
     vocabulary=char_to_num.get_vocabulary(), oov_token="", invert=True
 )
 
-
 def CTCLoss(y_true, y_pred):
     batch_len    = tf.cast(tf.shape(y_true)[0], dtype="int64")
     input_length = tf.cast(tf.shape(y_pred)[1], dtype="int64")
@@ -43,7 +36,6 @@ def CTCLoss(y_true, y_pred):
     input_length = input_length * tf.ones(shape=(batch_len, 1), dtype="int64")
     label_length = label_length * tf.ones(shape=(batch_len, 1), dtype="int64")
     return tf.keras.backend.ctc_batch_cost(y_true, y_pred, input_length, label_length)
-
 
 VOCAB_SET = set("abcdefghijklmnopqrstuvwxyz'?!123456789 ")
 
@@ -59,26 +51,21 @@ def load_alignments_str(path: str) -> str:
     filtered = ''.join(c for c in raw if c in VOCAB_SET)
     return ' '.join(filtered.split())
 
-
 def normalize_frames(frames: np.ndarray) -> np.ndarray:
     mean = np.mean(frames)
     std  = np.std(frames) + 1e-6
     return ((frames - mean) / std).astype(np.float32)
 
-
 def simulate_packet_loss_zero(frames: np.ndarray, loss_rate: float,
                                seed: int = 42) -> np.ndarray:
-    """丟棄幀後用零填充"""
     rng = np.random.default_rng(seed)
     result = frames.copy()
     mask = rng.random(frames.shape[0]) < loss_rate
     result[mask] = 0.0
     return result
 
-
 def simulate_packet_loss_repeat(frames: np.ndarray, loss_rate: float,
                                  seed: int = 42) -> np.ndarray:
-    """丟棄幀後用前一幀複製（frame repetition）"""
     rng = np.random.default_rng(seed)
     result = frames.copy()
     mask = rng.random(frames.shape[0]) < loss_rate
@@ -86,7 +73,6 @@ def simulate_packet_loss_repeat(frames: np.ndarray, loss_rate: float,
         if mask[i] and i > 0:
             result[i] = result[i - 1]
     return result
-
 
 def predict(model, frames: np.ndarray) -> str:
     inp  = tf.expand_dims(frames, axis=0)
@@ -99,8 +85,6 @@ def predict(model, frames: np.ndarray) -> str:
     raw_words = ' '.join(w for w in raw.split() if len(w) > 1)
     return ' '.join(correct_sentence(raw_words).split())
 
-
-# ===== 設定 =====
 LOSS_RATES  = [0.0, 0.05, 0.10, 0.20, 0.30, 0.50]
 MAX_SAMPLES = 100
 
@@ -116,7 +100,6 @@ TEST_SPEAKERS = [
     ('s13',   's13',   'GRID s13'),
     ('s34_3', 's34_3', 's34_3'),
 ]
-
 
 if __name__ == '__main__':
     print('載入 v8 模型...')

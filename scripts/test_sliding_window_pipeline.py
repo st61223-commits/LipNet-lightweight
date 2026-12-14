@@ -1,14 +1,3 @@
-"""
-無GUI/無攝影機環境下，用一支真實測試影片模擬完整的通話系統辨識邏輯
-（人臉偵測→YOLO嘴唇偵測→box平滑→緩衝區→滑動視窗提早預測→CTC解碼），
-邏輯完全比照 LipNetConnect1.py 的 process_frame，只是把攝影機來源換成
-讀取現成的.mpg檔逐幀餵進去，藉此在沒有真實硬體的情況下驗證整條pipeline
-是否會crash、提早預測的文字有沒有隨著幀數增加逐漸收斂到正確答案。
-
-用法：
-  /mnt/c/Users/Tno/miniconda3/envs/py39/python.exe scripts/test_sliding_window_pipeline.py [影片路徑]
-  不給參數預設用 data/s6/bbae7n.mpg（正解："bin blue at e seven now"）
-"""
 import os
 import sys
 import time
@@ -43,13 +32,11 @@ vocab = [x for x in "abcdefghijklmnopqrstuvwxyz'?!123456789 "]
 char_to_num = tf.keras.layers.StringLookup(vocabulary=vocab, oov_token="")
 num_to_char = tf.keras.layers.StringLookup(vocabulary=char_to_num.get_vocabulary(), oov_token="", invert=True)
 
-
 def CTCLoss(y_true, y_pred):
     bl = tf.cast(tf.shape(y_true)[0], dtype="int64")
     il = tf.cast(tf.shape(y_pred)[1], dtype="int64") * tf.ones((bl, 1), dtype="int64")
     ll = tf.cast(tf.shape(y_true)[1], dtype="int64") * tf.ones((bl, 1), dtype="int64")
     return tf.keras.backend.ctc_batch_cost(y_true, y_pred, il, ll)
-
 
 import argparse
 _parser = argparse.ArgumentParser()
@@ -68,35 +55,24 @@ print('載入完成！\n')
 
 input_shape = (75, 46, 140, 1)
 
-
 def preprocess_lip_shape(lip_region):
     return tf.image.resize(lip_region, (input_shape[1], input_shape[2]))
-
 
 def preprocess_lip_std(lip_regionf):
     mean = tf.math.reduce_mean(lip_regionf)
     std = tf.math.reduce_std(tf.cast(lip_regionf, tf.float32))
     return tf.cast((lip_regionf - mean), tf.float32) / std
 
-
 def run_inference(frames_list):
     lip_region_processed = preprocess_lip_std(frames_list)
     x = tf.expand_dims(lip_region_processed, axis=0)
     yhat = lipnet_model.predict(x, verbose=0)
-    # greedy=False(beam search)+過濾單一字母，跟官方benchmark腳本的解碼方式一致
-    # （2026-09-03修正，原本用greedy=True且沒過濾單字母，會跟正解對不齊）
     decoded = tf.keras.backend.ctc_decode(tf.cast(yhat, tf.float32), input_length=[75], greedy=False)[0][0].numpy()
     predicted_texts = [tf.strings.reduce_join([num_to_char(word) for word in sentence]).numpy().decode('utf-8') for sentence in decoded]
     raw_result = " ".join(w for w in " ".join(predicted_texts).split() if len(w) > 1) if predicted_texts else "No prediction"
     return correct_sentence(raw_result)
 
-
 def load_ground_truth(video_path):
-    # 2026-09-03踩坑修正：官方train_grid_multi*.py/benchmark*.py的load_alignments
-    # 用 len(word) > 1 把單一字母(GRID文法的letter欄位，例如"e"/"l"/"f")從正解跟
-    # 預測裡都濾掉，模型從來沒被要求要答對這個字。這支腳本原本沒套用同樣的過濾，
-    # 導致正解多了一個字，讓原本答對的被誤判成答錯，一度誤以為即時管線完全失效。
-    # 這裡補上跟官方一致的過濾規則，才能公平比對。
     file_name = os.path.splitext(os.path.basename(video_path))[0]
     project_name = os.path.basename(os.path.dirname(video_path))
     align_path = os.path.join('data', 'alignments', project_name, f'{file_name}.align')
@@ -110,7 +86,6 @@ def load_ground_truth(video_path):
                 words.append(parts[2])
     return ' '.join(words)
 
-
 video_path = _args.video
 GROUND_TRUTH = load_ground_truth(video_path) or "(找不到對齊檔)"
 print(f'測試模型: {_args.model}')
@@ -120,7 +95,7 @@ print(f'（若用預設影片，正解應為: "{GROUND_TRUTH}"）\n')
 cap = cv2.VideoCapture(video_path)
 
 lip_regions = deque(maxlen=75)
-box_history = deque(maxlen=1)  # 2026-09-03修正：比照LipNetConnect1.py拿掉box平滑
+box_history = deque(maxlen=1)
 no_detect_count = 0
 frame_counter = 0
 n_predictions = 0
@@ -132,13 +107,11 @@ while True:
     if not ret:
         break
     frame_counter += 1
-    frame = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2RGB)  # process_frame預期輸入是RGB(跟VideoDisplay吐出的一致)
+    frame = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2RGB)
 
     try:
         frame_bgr2 = cv2.cvtColor(frame, cv2.COLOR_RGB2BGR)
 
-        # 2026-09-03修正：比照LipNetConnect1.py拿掉人臉偵測預篩選，直接對全畫面
-        # 做YOLO偵測（見project_lipnet.md / 實驗記錄.md「實驗七」的診斷實驗）
         detected = False
         results = yolo_model(frame_bgr2, verbose=False)
         for r in results:

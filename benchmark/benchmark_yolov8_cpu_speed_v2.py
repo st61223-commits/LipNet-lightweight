@@ -1,4 +1,3 @@
-"""測 width05_yolov8 四種格式的CPU推論速度，用model.predict()，跟原始基準腳本方法一致。"""
 import os, time
 os.environ['CUDA_VISIBLE_DEVICES'] = '-1'
 os.chdir(r'C:\Users\Tno\OneDrive\Lipnet_nchu\LipNet')

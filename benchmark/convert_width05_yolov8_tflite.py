@@ -1,4 +1,3 @@
-"""把 width05_yolov10（現役模型）轉成 TensorFlow Lite INT8 動態量化版本。"""
 import os, sys
 os.chdir(r'C:\Users\Tno\OneDrive\Lipnet_nchu\LipNet')
 import tensorflow as tf

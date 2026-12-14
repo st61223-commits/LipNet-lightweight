@@ -1,4 +1,3 @@
-"""把 width05_yolov8 轉成 TFLite float32 純格式轉換版本（不量化），跟現役 h5 比對速度。"""
 import os
 os.chdir(r'C:\Users\Tno\OneDrive\Lipnet_nchu\LipNet')
 import tensorflow as tf
@@ -21,7 +20,6 @@ converter.target_spec.supported_ops = [
     tf.lite.OpsSet.TFLITE_BUILTINS,
     tf.lite.OpsSet.SELECT_TF_OPS,
 ]
-# 不加 optimizations，純格式轉換對照組
 tflite_model = converter.convert()
 
 out_path = 'models/width05_yolov8_float32_baseline.tflite'

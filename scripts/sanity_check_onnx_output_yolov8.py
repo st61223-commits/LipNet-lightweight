@@ -1,6 +1,3 @@
-"""
-驗證 width05_datafix.onnx 輸出是否跟 .h5 一致（在 tf215 環境跑，存輸出給 py39 那邊比對）。
-"""
 import os
 os.chdir(r'C:\Users\Tno\OneDrive\Lipnet_nchu\LipNet')
 

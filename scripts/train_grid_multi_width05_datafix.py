@@ -1,24 +1,3 @@
-"""
-F_Width0.5 資料修復後續訓練（暖啟動，接續現役模型繼續訓練）
-
-背景：2026-08-27 發現 YOLOv5 嘴唇偵測信心度門檻(0.25/0.5)太嚴格，導致全專案
-約20%訓練資料的快取檔案是全黑空白影片，其中 s2 高達 82.7%！已經全面修復
-（詳見 實驗記錄.md 實驗五）。現役模型 trained_model_grid_multi_width05.h5
-是用「有缺陷的舊資料」訓練出來的，需要用「修復後的完整資料」重新訓練，
-才能真正吃到這次資料修復的紅利（尤其是 s2，之前幾乎沒真正學過）。
-
-做法：不從零開始訓練（那樣會浪費掉已經訓練好的部分），而是「暖啟動」——
-載入現役模型的權重當起點，用跟原本一模一樣的16位說話者資料（* s9 除外，
-s9 特意保留當作乾淨的「情況A」測試對象，不參與訓練 *），現在資料已經修復
-完整，繼續訓練。
-
-存檔用新檔名（不直接覆蓋現役模型），要先用 benchmark 驗證真的有進步，
-才手動替換現役模型、更新通話系統。
-
-執行方式（WSL）：
-  /mnt/c/Users/Tno/miniconda3/envs/py39/python.exe scripts/train_grid_multi_width05_datafix.py
-"""
-
 import os
 import json
 import time
@@ -47,7 +26,6 @@ BASE_DIR      = r'C:\Users\Tno\OneDrive\Lipnet_nchu\LipNet'
 CURRENT_MODEL = os.path.join(BASE_DIR, 'models', 'trained_model_grid_multi_width05.h5')
 SAVE_PATH     = os.path.join(BASE_DIR, 'models', 'trained_model_grid_multi_width05_datafix.h5')
 
-# 獨立的一組 resume 檔案，不會跟原本第一次訓練的 state 檔案衝突
 RESUME_WEIGHTS = os.path.join(BASE_DIR, 'models', 'checkpoint_width05_datafix_resume.weights.h5')
 STATE_FILE     = os.path.join(BASE_DIR, 'models', 'train_width05_datafix_state.json')
 DONE_FLAG      = os.path.join(BASE_DIR, 'models', 'train_width05_datafix_DONE.flag')
@@ -57,7 +35,6 @@ os.chdir(BASE_DIR)
 vocab = [x for x in "abcdefghijklmnopqrstuvwxyz'?!123456789 "]
 char_to_num = tf.keras.layers.StringLookup(vocabulary=vocab, oov_token="")
 VOCAB_SIZE = char_to_num.vocabulary_size()
-
 
 def load_video(path: str) -> np.ndarray:
     project_name = os.path.basename(os.path.dirname(path))
@@ -71,7 +48,6 @@ def load_video(path: str) -> np.ndarray:
             return ((frames - mean) / std).astype(np.float32)
     raise FileNotFoundError(f'找不到快取：{project_name}/{file_name}')
 
-
 def load_alignments(path: str):
     with open(path, 'r') as f:
         lines = f.readlines()
@@ -84,7 +60,6 @@ def load_alignments(path: str):
     return char_to_num(tf.reshape(
         tf.strings.unicode_split(tokens_flat, input_encoding='UTF-8'), (-1)
     ))
-
 
 def load_data(path):
     try:
@@ -106,13 +81,11 @@ def load_data(path):
         alignments = np.zeros((1,), dtype=np.int32)
     return frames, alignments
 
-
 def mappable_function(path):
     features, labels = tf.py_function(load_data, [path], (tf.float32, tf.int64))
     features.set_shape([75, None, None, 1])
     labels.set_shape([40])
     return features, labels
-
 
 def CTCLoss(y_true, y_pred):
     batch_len = tf.cast(tf.shape(y_true)[0], dtype="int64")
@@ -121,7 +94,6 @@ def CTCLoss(y_true, y_pred):
     input_length = input_length * tf.ones(shape=(batch_len, 1), dtype="int64")
     label_length = label_length * tf.ones(shape=(batch_len, 1), dtype="int64")
     return tf.keras.backend.ctc_batch_cost(y_true, y_pred, input_length, label_length)
-
 
 def build_model_width05(width_mult=0.5):
     c1 = max(8, int(128 * width_mult))
@@ -138,8 +110,6 @@ def build_model_width05(width_mult=0.5):
     ], name='F_Width0.5_datafix')
     return m
 
-
-# ── 資料集：跟原本一模一樣的16位說話者，s9 刻意不放進來（留當乾淨的情況A測試）
 all_patterns = [
     r'data\s1\*.mpg',
     r'data\s2\*.mpg',
@@ -179,7 +149,6 @@ print(f'訓練集：{train_size} batch，驗證集：{val_size} batch（batch_si
 CKPT_PATH = os.path.join('models', 'checkpoint_width05_datafix')
 CKPT_EVERY = os.path.join('models', 'checkpoint_width05_datafix_epoch{epoch:02d}')
 
-
 class ResumeCheckpoint(tf.keras.callbacks.Callback):
     def __init__(self, weights_path, state_path, save_every_sec=180):
         super().__init__()
@@ -200,7 +169,6 @@ class ResumeCheckpoint(tf.keras.callbacks.Callback):
         with open(self.state_path, 'w') as f:
             json.dump({'next_epoch': epoch + 1, 'val_loss': float(np.array(val_loss))}, f)
 
-
 model = build_model_width05(0.5)
 model.summary(line_length=80)
 
@@ -218,12 +186,9 @@ else:
     base_model = load_model(CURRENT_MODEL, custom_objects={'CTCLoss': CTCLoss}, compile=False)
     model.set_weights(base_model.get_weights())
 
-# lr 比從零訓練的1e-4小，但比小幅微調的量級大一些——因為這次s2等說話者
-# 相當於第一次真正看到大量新資料，需要足夠的學習率讓模型真的學進去，
-# 但又不能太大以免把其他已經學好的說話者弄壞。
 model.compile(optimizer=Adam(learning_rate=1e-5, clipnorm=1.0), loss=CTCLoss)
 
-MAX_EPOCHS = 30  # 暖啟動不需要像從零訓練那樣65輪，先看30輪的效果
+MAX_EPOCHS = 30
 
 callbacks = [
     ModelCheckpoint(CKPT_EVERY, monitor='val_loss',

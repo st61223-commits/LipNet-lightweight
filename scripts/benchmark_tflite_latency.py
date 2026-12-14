@@ -1,9 +1,5 @@
-"""
-測試 TFLite INT8 量化版本的 CPU 推論耗時，跟原始 F_Width0.5 (.h5) 的
-CPU基準（300.3ms/次，見 project_lipnet_direction 記憶）做對照。
-"""
 import os
-os.environ['CUDA_VISIBLE_DEVICES'] = '-1'  # 強制純CPU，跟之前的基準測試條件一致
+os.environ['CUDA_VISIBLE_DEVICES'] = '-1'
 os.chdir(r'C:\Users\Tno\OneDrive\Lipnet_nchu\LipNet')
 
 import time
@@ -25,7 +21,7 @@ print('輸出資訊:', output_details[0]['shape'], output_details[0]['dtype'])
 rng = np.random.default_rng(0)
 dummy = rng.standard_normal(input_details[0]['shape']).astype(input_details[0]['dtype'])
 
-for _ in range(3):  # 暖機
+for _ in range(3):
     interpreter.set_tensor(input_details[0]['index'], dummy)
     interpreter.invoke()
 

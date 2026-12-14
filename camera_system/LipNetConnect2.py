@@ -36,7 +36,6 @@ from PyQt5.QtWidgets import (
 from PyQt5.QtGui import QImage, QPixmap
 from PyQt5.QtCore import Qt, QThread, pyqtSignal
 
-# ===== 翻譯設定 =====
 translator = Translator()
 
 LANGUAGES = {
@@ -51,7 +50,6 @@ LANGUAGES = {
     '越南文': 'vi',
 }
 
-# ===== GRID 51 詞彙表（用於驗證 Whisper 輸出）=====
 GRID_VOCAB = {
     'bin', 'lay', 'place', 'set',
     'blue', 'green', 'red', 'white',
@@ -62,20 +60,17 @@ GRID_VOCAB = {
     'again', 'now', 'please', 'soon',
 }
 
-# Whisper 有時輸出數字符號，轉換成英文
 DIGIT_MAP = {
     '0': 'zero', '1': 'one', '2': 'two', '3': 'three', '4': 'four',
     '5': 'five', '6': 'six', '7': 'seven', '8': 'eight', '9': 'nine',
 }
 
-# ===== GPU 設定 =====
 physical_devices = tf.config.list_physical_devices('GPU')
 try:
     tf.config.experimental.set_memory_growth(physical_devices[0], True)
 except:
     pass
 
-# ===== ZeroTier IP =====
 def get_zerotier_ip_pair():
     zerotier_ips = []
     local_ip = None
@@ -99,7 +94,6 @@ target_ip = target_zerotier_ip
 target_port = 8081
 target_text_port = 9081
 
-# ===== 詞彙與模型 =====
 optimizer = Adam()
 
 vocab = [x for x in "abcdefghijklmnopqrstuvwxyz'?!123456789 "]
@@ -133,7 +127,6 @@ except Exception as e:
         f.write("YOLOv8載入失敗:\n" + traceback.format_exc())
     raise
 
-# Whisper 跑 CPU，避免與 TensorFlow 搶 GPU 記憶體
 print("載入 Whisper tiny.en 模型（第一次會自動下載約 39MB）...")
 whisper_model = whisper.load_model("tiny.en", device="cpu")
 print("Whisper 載入完成！")
@@ -141,7 +134,6 @@ print("Whisper 載入完成！")
 face_cascade = cv2.CascadeClassifier(
     r'C:\Users\Tno\miniconda3\envs\py39\Library\etc\haarcascades\haarcascade_frontalface_default.xml')
 
-# ===== 前處理函式 =====
 input_shape = (75, 46, 140, 1)
 predicted_text = ""
 
@@ -153,11 +145,8 @@ def preprocess_lip_std(lip_regionf):
     std = tf.math.reduce_std(tf.cast(lip_regionf, tf.float32))
     return tf.cast((lip_regionf - mean), tf.float32) / std
 
-
-# ===== 錄音器 =====
 class AudioRecorder:
-    """與影像幀同步的錄音器"""
-    SAMPLE_RATE = 16000  # Whisper 標準取樣率
+    SAMPLE_RATE = 16000
 
     def __init__(self):
         self._q = queue.Queue()
@@ -177,7 +166,6 @@ class AudioRecorder:
             self._q.put(indata.copy())
 
     def stop(self):
-        """停止並回傳 float32 mono 陣列"""
         self._recording = False
         if self._stream:
             self._stream.stop()
@@ -190,14 +178,7 @@ class AudioRecorder:
             return np.concatenate(chunks, axis=0)[:, 0]
         return np.zeros(self.SAMPLE_RATE * 3, dtype=np.float32)
 
-
 def fuse_results(lipnet_text: str, audio_array: np.ndarray, is_grid_mode: bool):
-    """
-    Whisper 辨識 + 融合邏輯。
-    - GRID 模式：Whisper 輸出若有 50%+ 詞在 GRID 詞彙 → 信任 Whisper
-    - s99 模式：Whisper 有輸出 → 直接用 Whisper
-    回傳 (最終文字, 來源)
-    """
     if audio_array is None or len(audio_array) < AudioRecorder.SAMPLE_RATE:
         return lipnet_text, 'LipNet'
     try:
@@ -222,8 +203,6 @@ def fuse_results(lipnet_text: str, audio_array: np.ndarray, is_grid_mode: bool):
             return whisper_raw, 'Whisper'
         return lipnet_text, 'LipNet'
 
-
-# ===== 網路類別 =====
 class VideoDisplay(QThread):
     frame_ready = pyqtSignal(np.ndarray)
 
@@ -269,7 +248,6 @@ class VideoDisplay(QThread):
     def disable_send(self):
         self.status = False; self.enable = True
 
-
 class VideoReceiver(QThread):
     frame_ready = pyqtSignal(object)
 
@@ -308,7 +286,6 @@ class VideoReceiver(QThread):
             self.server_socket.close()
         self.exit()
 
-
 class SubtitleSender(threading.Thread):
     def __init__(self, target_ip, subtitle_port, predicted_text):
         super().__init__()
@@ -339,7 +316,6 @@ class SubtitleSender(threading.Thread):
         self.running = False
         self.socket.close()
 
-
 class SubtitleReceiver(threading.Thread):
     def __init__(self, subtitle_port, update_ui_callback):
         super().__init__()
@@ -363,8 +339,6 @@ class SubtitleReceiver(threading.Thread):
         self.running = False
         self.socket.close()
 
-
-# ===== 主介面 =====
 class Endpoint(QWidget):
     def __init__(self):
         super().__init__()
@@ -419,7 +393,6 @@ class Endpoint(QWidget):
         title.setProperty("head", True)
         title.setAlignment(Qt.AlignCenter)
 
-        # ── 連線區 ──
         self.local_ip_label = QLabel("Local IP:")
         self.local_ip_label.setProperty("subtle", True)
         self.local_ip = QLineEdit(str(local_ip))
@@ -490,7 +463,6 @@ class Endpoint(QWidget):
         row2_buttons.addWidget(self.predict_button)
         row2_buttons.addWidget(self.video_file_button)
 
-        # ── 影像區 ──
         self.video_label1 = QLabel("Local Camera\n(Not started)")
         self.video_label1.setAlignment(Qt.AlignCenter)
         self.video_label1.setScaledContents(True)
@@ -507,13 +479,11 @@ class Endpoint(QWidget):
             "QLabel { background-color: #111827; border: 2px solid #374151; border-radius: 16px; font-size: 18px; color: #9ca3af; }")
         self._add_shadow(self.video_label2)
 
-        # ── 結果區 ──
         self.predicted_text_label = QLabel("辨識結果:")
         self.predicted_text_label.setProperty("subtle", True)
         self.predicted_text = QLineEdit()
         self.predicted_text.setReadOnly(True)
 
-        # 來源標籤：顯示 Whisper 或 LipNet
         self.source_label = QLabel("來源: --")
         self.source_label.setMinimumWidth(130)
         self.source_label.setStyleSheet("color: #9ca3af; font-size: 14px; font-weight: 600;")
@@ -524,7 +494,6 @@ class Endpoint(QWidget):
         self.translated_text.setReadOnly(True)
         self.subtitle_label = QLabel("")
 
-        # ── 版面 ──
         group_conn = QGroupBox("Connection")
         conn_box = QVBoxLayout(group_conn)
         conn_box.setSpacing(10)
@@ -652,7 +621,6 @@ class Endpoint(QWidget):
         if self.prediction_done:
             return frame
 
-        # ── 第一幀：開始計時 + 開始錄音 ──
         if self.frame_counter == 0:
             self.start_time = time.time()
             self.audio_recorder.start()
@@ -708,10 +676,8 @@ class Endpoint(QWidget):
         if len(self.lip_regions) >= 75:
             self.lip_regions = self.lip_regions[:75]
 
-            # ── 停止錄音 ──
             audio_array = self.audio_recorder.stop()
 
-            # ── LipNet 預測 ──
             lip_region_processed = preprocess_lip_std(self.lip_regions)
             is_grid = self.mode_combo.currentText() == "GRID 模式（s1）"
             active_model = lipnet_model_s1 if is_grid else lipnet_model_s99
@@ -723,13 +689,11 @@ class Endpoint(QWidget):
             raw_result = " ".join(predicted_texts) if predicted_texts else "No prediction"
             lipnet_result = correct_sentence(raw_result)
 
-            # ── Whisper 融合 ──
             final_result, source = fuse_results(lipnet_result, audio_array, is_grid)
 
             elapsed = time.time() - self.start_time
             print(f"LipNet: {lipnet_result} | 融合後: {final_result} | 來源: {source} | {elapsed:.1f}s")
 
-            # ── 更新 UI ──
             self.predicted_text.setText(final_result)
             color = "#34d399" if source == 'Whisper' else "#60a5fa"
             self.source_label.setText(f"來源: {source}")
@@ -755,7 +719,6 @@ class Endpoint(QWidget):
         cv2.putText(frame, f"Frame: {self.frame_counter}/75", (10, 30),
                     cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 0, 255), 2)
         return frame
-
 
 if __name__ == '__main__':
     try:
